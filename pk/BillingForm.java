@@ -25,9 +25,9 @@ public class BillingForm {
     }
 
     private static void createAndShowGUI() {
-        JFrame frame = new JFrame(COMPANY);
+        final JFrame frame = new JFrame(COMPANY);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setSize(650, 600);
+        frame.setSize(700, 620);
         frame.setLocationRelativeTo(null);
         frame.setLayout(new BorderLayout(10, 10));
 
@@ -64,9 +64,14 @@ public class BillingForm {
         clearButton.setFont(new Font("Arial", Font.BOLD, 16));
         clearButton.setFocusPainted(false);
 
-        JPanel buttonsRow = new JPanel(new GridLayout(1, 2, 10, 0));
+        final JButton transferButton = new JButton("Передать на телефон");
+        transferButton.setFont(new Font("Arial", Font.BOLD, 16));
+        transferButton.setFocusPainted(false);
+
+        JPanel buttonsRow = new JPanel(new GridLayout(1, 3, 10, 0));
         buttonsRow.add(calcButton);
         buttonsRow.add(clearButton);
+        buttonsRow.add(transferButton);
 
         final JLabel resultLabel = new JLabel(" ", SwingConstants.CENTER);
         resultLabel.setFont(new Font("Arial", Font.PLAIN, 18));
@@ -83,7 +88,7 @@ public class BillingForm {
         historyArea.setText(loaded);
 
         JScrollPane histScroll = new JScrollPane(historyArea);
-        histScroll.setPreferredSize(new Dimension(600, 160));
+        histScroll.setPreferredSize(new Dimension(640, 160));
 
         final JLabel histEmptyLabel = new JLabel("История пуста", SwingConstants.CENTER);
         histEmptyLabel.setFont(new Font("Arial", Font.ITALIC, 14));
@@ -142,6 +147,16 @@ public class BillingForm {
 
                 String emp = empField.getText();
                 BillingCalc.logClear(emp);
+            }
+        });
+
+        transferButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                TransferDialog.show(
+                        frame,
+                        BillingCalc.loadHistory(),
+                        BillingCalc.loadJournal());
             }
         });
 

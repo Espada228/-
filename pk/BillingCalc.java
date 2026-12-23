@@ -116,6 +116,25 @@ public class BillingCalc {
         return sb.toString();
     }
 
+    public static String loadJournal() {
+        File f = new File(JOURNAL_FILE);
+        if (!f.exists()) return "";
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
+            String line;
+            boolean first = true;
+            while ((line = br.readLine()) != null) {
+                if (!first) sb.append("\n");
+                sb.append(line);
+                first = false;
+            }
+        } catch (IOException e) {
+            return "";
+        }
+        return sb.toString();
+    }
+
     public static void saveHistory(String content) {
         try (BufferedWriter bw = new BufferedWriter(
                 new OutputStreamWriter(new FileOutputStream(HISTORY_FILE),
