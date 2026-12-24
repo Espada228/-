@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Биллинг дома «Квартплата» — телефон</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
 <style>
   body { font-family: Arial, sans-serif; max-width: 420px; margin: 0 auto; padding: 16px; background: #f5f5fa; color: #14141e; }
   h1 { font-size: 20px; color: #006ec8; text-align: center; margin: 8px 0; }
@@ -19,12 +20,15 @@
   h2 { font-size: 16px; margin-top: 20px; }
   #history { background: #fff; border: 1px solid #d0d0da; border-radius: 4px; padding: 8px; min-height: 60px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
   #empty { text-align: center; color: #78788a; font-style: italic; font-size: 14px; margin-top: 6px; }
+  #scanBox { margin-top: 20px; }
+  #reader { width: 100%; min-height: 360px; }
+  .scan-status { text-align: center; font-size: 14px; margin-top: 8px; color: #006ec8; min-height: 40px; }
 </style>
 </head>
 <body>
 
 <h1>Биллинг дома «Квартплата»</h1>
-<div class="version">v0.2.1_dev</div>
+<div class="version">v0.2.0_dev</div>
 
 <label>Сотрудник:</label>
 <input id="emp" type="text">
@@ -49,6 +53,13 @@
 <div id="history"></div>
 <div id="empty" style="display:none;">История пуста</div>
 
+<h2>Принять с ПК</h2>
+<div id="scanBox">
+  <button id="startScan" style="width:100%; background:#006ec8; color:#fff;">Открыть камеру и принять</button>
+  <div id="reader"></div>
+  <div class="scan-status" id="scanStatus"></div>
+</div>
+
 <script>
   var RATE_AREA = 42;
   var RATE_PERSON = 180;
@@ -57,6 +68,16 @@
   var JOURNAL_KEY = "billing_journal";
 
   var historyLines = loadList(HISTORY_KEY);
+  var journalLines = loadList(JOURNAL_KEY);
+
+  var qr = null;
+  var scanning = false;
+
+  var totalChunks = 0;
+  var received = {};
+  var state = "idle"; // idle | started | done
+  var lastScannedText = "";
+  var lastScannedTime = 0;
 
   function loadList(key) {
     try {
@@ -64,16 +85,11 @@
       if (!raw) return [];
       var arr = JSON.parse(raw);
       return Array.isArray(arr) ? arr : [];
-    } catch (e) {
-      return [];
-    }
+    } catch (e) { return []; }
   }
 
   function saveList(key, arr) {
-    try {
-      localStorage.setItem(key, JSON.stringify(arr));
-    } catch (e) {
-    }
+    try { localStorage.setItem(key, JSON.stringify(arr)); } catch (e) {}
   }
 
   function nowTime() {
@@ -102,9 +118,8 @@
   }
 
   function appendJournal(line) {
-    var journal = loadList(JOURNAL_KEY);
-    journal.push(line);
-    saveList(JOURNAL_KEY, journal);
+    journalLines.push(line);
+    saveList(JOURNAL_KEY, journalLines);
   }
 
   document.getElementById("calc").addEventListener("click", function () {
@@ -130,7 +145,7 @@
     }
 
     var total = area * RATE_AREA + people * RATE_PERSON;
-    var totalStr = (Math.floor(total) === total) ? String(total) : String(total);
+    var totalStr = String(total);
     var phrase = PREFIX + ": " + totalStr;
     showResult(phrase, false);
 
@@ -149,6 +164,138 @@
     renderHistory();
     showResult("", false);
     appendJournal("[INFO] " + nowTime() + ", История очищена");
+  });
+
+  // Возвращает список ещё не полученных номеров кусков
+  function missingNumbers() {
+    var miss = [];
+    for (var i = 1; i <= totalChunks; i++) {
+      if (!(i in received)) miss.push(i);
+    }
+    return miss;
+  }
+
+  function updateStatus(extra) {
+    if (state !== "started") {
+      if (extra) document.getElementById("scanStatus").textContent = extra;
+      return;
+    }
+    var got = Object.keys(received).length;
+    var miss = missingNumbers();
+    var txt = "Получено " + got + " из " + totalChunks + ".";
+    if (miss.length > 0) {
+      txt += " Ждём куски: " + miss.join(", ") + ".";
+    }
+    if (extra) txt += " " + extra;
+    document.getElementById("scanStatus").textContent = txt;
+  }
+
+  function processQR(text) {
+    text = text.trim();
+    if (!text) return;
+
+    // защита от повторной обработки одного и того же кода за секунду
+    var t = Date.now();
+    if (text === lastScannedText && (t - lastScannedTime) < 800) return;
+    lastScannedText = text;
+    lastScannedTime = t;
+
+    if (text.startsWith("START:")) {
+      var n = parseInt(text.substring(6), 10);
+      if (!isFinite(n) || n <= 0) return;
+
+      // если пришёл новый START с другим числом — сбрасываем буфер
+      if (state !== "started" || n !== totalChunks) {
+        totalChunks = n;
+        received = {};
+        state = "started";
+      }
+      updateStatus("Старт принят.");
+      return;
+    }
+
+    if (text.startsWith("CHUNK:")) {
+      if (state !== "started") return; // ждём START
+      var rest = text.substring(6);
+      var sep = rest.indexOf(":");
+      if (sep < 0) return;
+      var num = parseInt(rest.substring(0, sep), 10);
+      var data = rest.substring(sep + 1);
+      if (!isFinite(num) || num < 1 || num > totalChunks) return;
+
+      if (!(num in received)) {
+        received[num] = data;
+        updateStatus("Принят кусок " + num + ".");
+      } else {
+        updateStatus("Кусок " + num + " уже был.");
+      }
+
+      if (Object.keys(received).length === totalChunks) {
+        state = "done";
+        finishReceive();
+      }
+      return;
+    }
+
+    if (text === "END") {
+      if (state === "started" && Object.keys(received).length === totalChunks) {
+        state = "done";
+        finishReceive();
+      } else {
+        // END раньше, чем собраны все куски — ждём повтора недостающих
+        updateStatus("Конец принят, но кусков ещё не хватает. Ждём повтор.");
+      }
+      return;
+    }
+  }
+
+  function finishReceive() {
+    var h = [];
+    var j = [];
+    for (var i = 1; i <= totalChunks; i++) {
+      var d = received[i] || "";
+      if (d.startsWith("H|")) h.push(d.substring(2));
+      else if (d.startsWith("J|")) j.push(d.substring(2));
+    }
+    historyLines = h;
+    journalLines = j;
+    saveList(HISTORY_KEY, historyLines);
+    saveList(JOURNAL_KEY, journalLines);
+    renderHistory();
+    document.getElementById("scanStatus").textContent =
+      "Принято полностью: " + h.length + " записей истории, " + j.length + " строк журнала.";
+  }
+
+    document.getElementById("startScan").addEventListener("click", function () {
+    if (scanning) {
+      if (qr) qr.stop().catch(function(){});
+      scanning = false;
+      document.getElementById("startScan").textContent = "Открыть камеру и принять";
+      document.getElementById("scanStatus").textContent = "Камера остановлена";
+      return;
+    }
+    state = "idle";
+    received = {};
+    totalChunks = 0;
+    lastScannedText = "";
+    lastScannedTime = 0;
+
+    qr = new Html5Qrcode("reader", {
+      useBarCodeDetectorIfSupported: false,
+      formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE]
+    });
+    qr.start(
+      { facingMode: "environment" },
+      { fps: 20, qrbox: { width: 350, height: 350 }, aspectRatio: 1.0 },
+      function (decodedText) { processQR(decodedText); },
+      function (errorMessage) { /* игнорируем */ }
+    ).then(function () {
+      scanning = true;
+      document.getElementById("startScan").textContent = "Остановить камеру";
+      document.getElementById("scanStatus").textContent = "Сканирование... Ждём START.";
+    }).catch(function (err) {
+      document.getElementById("scanStatus").textContent = "Ошибка камеры: " + err;
+    });
   });
 
   renderHistory();
