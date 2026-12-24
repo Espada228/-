@@ -41,7 +41,7 @@ public class TransferDialog {
         if (w instanceof Frame) owner = (Frame) w;
 
         final JDialog dialog = new JDialog(owner, "Передать на телефон", true);
-        dialog.setSize(520, 640);
+        dialog.setSize(560, 680);
         dialog.setLocationRelativeTo(parent);
         dialog.setLayout(new BorderLayout(10, 10));
 
@@ -67,7 +67,7 @@ public class TransferDialog {
             public void run() {
                 int i = index[0];
                 String payload = sequence.get(i);
-                BufferedImage img = generateQR(payload, 360);
+                BufferedImage img = generateQR(payload, 420);
                 if (img != null) {
                     qrLabel.setIcon(new ImageIcon(img));
                     qrLabel.setText("");

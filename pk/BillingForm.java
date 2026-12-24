@@ -5,6 +5,8 @@ import java.awt.event.*;
 public class BillingForm {
 
     static final String COMPANY = "Биллинг дома «Квартплата»";
+    static final String DESCRIPTION =
+            "Расчётному отделу дома нужно начисление по квартире: лицевой счёт, площадь и сколько жильцов";
 
     static String currentUser() {
         try {
@@ -24,18 +26,79 @@ public class BillingForm {
         });
     }
 
+    static ImageIcon loadCompanyIcon(int size) {
+        java.io.File f = new java.io.File("icon.png");
+        if (f.exists()) {
+            ImageIcon ic = new ImageIcon(f.getAbsolutePath());
+            Image img = ic.getImage().getScaledInstance(size, size, Image.SCALE_SMOOTH);
+            return new ImageIcon(img);
+        }
+
+        java.awt.image.BufferedImage img =
+                new java.awt.image.BufferedImage(size, size,
+                        java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON);
+
+        g.setColor(new Color(0, 110, 200));
+        g.fillRoundRect(0, 0, size, size, 16, 16);
+
+        g.setColor(Color.WHITE);
+        int cx = size / 2;
+        int roofTop = size / 5;
+        int houseTop = size / 3;
+        int houseBottom = size * 4 / 5;
+        int houseW = size * 3 / 5;
+        int houseX = cx - houseW / 2;
+
+        int[] rx = { cx, houseX - 3, houseX + houseW + 3 };
+        int[] ry = { roofTop, houseTop, houseTop };
+        g.fillPolygon(rx, ry, 3);
+
+        g.fillRect(houseX, houseTop, houseW, houseBottom - houseTop);
+
+        g.setColor(new Color(0, 110, 200));
+        int winW = houseW / 5;
+        int winH = winW;
+        g.fillRect(houseX + houseW / 6, houseTop + winH / 2, winW, winH);
+        g.fillRect(houseX + houseW * 2 / 3 - winW, houseTop + winH / 2, winW, winH);
+
+        g.dispose();
+        return new ImageIcon(img);
+    }
+
     private static void createAndShowGUI() {
         final JFrame frame = new JFrame(COMPANY);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setSize(700, 620);
+        frame.setSize(720, 640);
         frame.setLocationRelativeTo(null);
         frame.setLayout(new BorderLayout(10, 10));
 
-        JLabel title = new JLabel(COMPANY, SwingConstants.CENTER);
-        title.setFont(new Font("Arial", Font.BOLD, 22));
-        title.setForeground(new Color(0, 110, 200));
-        title.setBorder(BorderFactory.createEmptyBorder(15, 10, 10, 10));
+        // ---- Шапка: иконка + название + описание ----
+        ImageIcon companyIcon = loadCompanyIcon(64);
+        JLabel iconLabel = new JLabel(companyIcon);
+        iconLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 15));
 
+        JLabel nameLabel = new JLabel(COMPANY);
+        nameLabel.setFont(new Font("Arial", Font.BOLD, 22));
+        nameLabel.setForeground(new Color(0, 110, 200));
+
+        JLabel descLabel = new JLabel(DESCRIPTION);
+        descLabel.setFont(new Font("Arial", Font.PLAIN, 14));
+        descLabel.setForeground(new Color(80, 80, 100));
+
+        JPanel textPanel = new JPanel(new GridLayout(2, 1, 0, 4));
+        textPanel.setOpaque(false);
+        textPanel.add(nameLabel);
+        textPanel.add(descLabel);
+
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBorder(BorderFactory.createEmptyBorder(15, 20, 10, 20));
+        headerPanel.add(iconLabel, BorderLayout.WEST);
+        headerPanel.add(textPanel, BorderLayout.CENTER);
+
+        // ---- Поля ----
         JLabel empLabel = new JLabel("Сотрудник:");
         empLabel.setFont(new Font("Arial", Font.PLAIN, 16));
         final JTextField empField = new JTextField(currentUser());
@@ -88,7 +151,7 @@ public class BillingForm {
         historyArea.setText(loaded);
 
         JScrollPane histScroll = new JScrollPane(historyArea);
-        histScroll.setPreferredSize(new Dimension(640, 160));
+        histScroll.setPreferredSize(new Dimension(660, 160));
 
         final JLabel histEmptyLabel = new JLabel("История пуста", SwingConstants.CENTER);
         histEmptyLabel.setFont(new Font("Arial", Font.ITALIC, 14));
@@ -165,7 +228,7 @@ public class BillingForm {
         historyPanel.add(histScroll, BorderLayout.CENTER);
         historyPanel.add(histEmptyLabel, BorderLayout.SOUTH);
 
-        frame.add(title, BorderLayout.NORTH);
+        frame.add(headerPanel, BorderLayout.NORTH);
         frame.add(form, BorderLayout.CENTER);
         frame.add(historyPanel, BorderLayout.SOUTH);
 
