@@ -68,7 +68,7 @@ public class BillingCalc {
         r.phrase = phrase;
         r.historyLine = time + ", " + employee + ", "
                 + account + ", " + areaStr + ", " + peopleStr
-                + " — " + phrase;
+                + " - " + phrase;
 
         appendJournal("[INFO] " + time + ", " + employee + ", " + phrase);
 

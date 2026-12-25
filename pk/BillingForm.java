@@ -75,7 +75,6 @@ public class BillingForm {
         frame.setLocationRelativeTo(null);
         frame.setLayout(new BorderLayout(10, 10));
 
-        // ---- Шапка: иконка + название + описание ----
         ImageIcon companyIcon = loadCompanyIcon(64);
         JLabel iconLabel = new JLabel(companyIcon);
         iconLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 15));
@@ -98,7 +97,6 @@ public class BillingForm {
         headerPanel.add(iconLabel, BorderLayout.WEST);
         headerPanel.add(textPanel, BorderLayout.CENTER);
 
-        // ---- Поля ----
         JLabel empLabel = new JLabel("Сотрудник:");
         empLabel.setFont(new Font("Arial", Font.PLAIN, 16));
         final JTextField empField = new JTextField(currentUser());
